@@ -1219,6 +1219,51 @@ try{
 qRender();
 setInterval(qRender, 60*1000);
 
+/* ---------- Prefill from a calendar-invite link (Dec 7, 2026) ----------
+   Invites link here as .../#first=..&last=..&phone=..&email=..&plant=..&shifts=..&lang=..&src=..&cid=..
+   Values ride in the # part, so they never reach a server. If this person is already in the
+   saved list (same phone), their saved card opens instead of a duplicate. */
+function pjnPrefill(){
+  var raw = (location.hash || "").replace(/^#/, "");
+  if(!raw || raw.indexOf("=") < 0) return;
+  var P = {};
+  raw.split("&").forEach(function(kv){
+    var i = kv.indexOf("="); if(i < 1) return;
+    var k = kv.slice(0, i), v = kv.slice(i + 1).replace(/\+/g, " ");
+    try{ v = decodeURIComponent(v); }catch(e){}
+    v = String(v).trim();
+    if(v.indexOf("{{") >= 0) v = "";   // GHL merge field with no value
+    P[k] = v;
+  });
+  try{ history.replaceState(null, "", location.pathname + location.search); }catch(e){}
+  if(!P.first && !P.phone) return;
+  var cap = function(s){ return String(s||"").replace(/\b([a-z])/g, function(m){ return m.toUpperCase(); }); };
+  var phone = normPhone(P.phone);
+  var hit = phone.length === 10 && QUEUE.find(function(r){ return normPhone((r.form||{}).phone) === phone; });
+  if(hit){
+    if(CUR_ID !== hit.id){ if(pjnHasId(pjnState())) pjnPersistNow(); pjnApply(hit.form); }
+    pjnMsg("Opened " + pjnName(hit.form) + " from your saved list.");
+    return;
+  }
+  var cur = pjnState();
+  if(pjnHasId(cur)){ pjnPersistNow(); pjnClearForm(); }
+  var hay = ((P.plant || "") + " " + (P.src || "")).toLowerCase().replace(/-/g, " ");
+  var p = PLANTS.find(function(x){ return hay.indexOf(x.city.toLowerCase()) >= 0; });
+  if(p){ $("plant").value = p.id; applyPlant(); }
+  $("first").value = cap(P.first); $("last").value = cap(P.last);
+  $("phone").value = phone.length === 10 ? fmtPhone(phone) : (P.phone || "");
+  $("email").value = (P.email || "").toLowerCase();
+  if(P.shifts) $("shifts").value = P.shifts;
+  var lg = (P.lang || "").toLowerCase();
+  LANG = lg.indexOf("span") === 0 || lg === "es" ? "es" : (lg.indexOf("hait") === 0 || lg === "ht" ? "ht" : "en");
+  SRC = /cold|sourc|linkedin|apollo/.test((P.src || "").toLowerCase()) ? "src" : "web";
+  ANS = {}; if(P.shifts) ANS[1] = P.shifts;
+  setDefaultSrc(); saveAns(); renderScript(); refresh(); pjnPersistNow();
+  pjnMsg("Loaded " + cap(P.first) + " " + cap(P.last) + " from GHL" + (p ? " (" + p.city + ", " + p.st + ")" : "") + ". Fill in the rest on the call.");
+}
+pjnPrefill();
+window.addEventListener("hashchange", pjnPrefill);
+
 refresh();
 </script>
 </body>
