@@ -139,6 +139,7 @@ a.btn[aria-disabled=true]{opacity:.5;cursor:not-allowed;pointer-events:none}
     <p>Screening script, EA Talent résumé and submission email. Every candidate saves on this computer as you type.</p>
   </div>
   <div class="sp"></div>
+  <a id="callGhl" class="noprint" target="_blank" rel="noopener" style="display:none;margin-right:10px;background:#0a7a32;color:#fff;border-radius:8px;padding:9px 14px;font-weight:700;text-decoration:none">&#9742; Call in GHL</a>
   <button type="button" id="goQs" class="primary noprint" style="margin-right:10px">Type answers here &#8595;</button>
   <span id="saveStamp" aria-live="polite"></span>
   <button id="newBtn" class="primary" type="button" title="Saves this candidate to the list below and clears the form for your next call">Save + next candidate</button>
@@ -1255,6 +1256,7 @@ function pjnPrefill(){
   });
   try{ history.replaceState(null, "", location.pathname + location.search); }catch(e){}
   if(!P.first && !P.phone) return;
+  if(P.cid && $("callGhl")){ $("callGhl").href = "https://app.gohighlevel.com/v2/location/L8sht89AnlXjVaPQ7cRx/contacts/detail/" + encodeURIComponent(P.cid); $("callGhl").style.display = "inline-block"; $("callGhl").textContent = "\u260E Call " + (P.first || "candidate") + " in GHL"; }
   var cap = function(s){ return String(s||"").replace(/\b([a-z])/g, function(m){ return m.toUpperCase(); }); };
   var phone = normPhone(P.phone);
   var hit = phone.length === 10 && QUEUE.find(function(r){ return normPhone((r.form||{}).phone) === phone; });
