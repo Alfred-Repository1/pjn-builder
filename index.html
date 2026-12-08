@@ -139,6 +139,7 @@ a.btn[aria-disabled=true]{opacity:.5;cursor:not-allowed;pointer-events:none}
     <p>Screening script, EA Talent résumé and submission email. Every candidate saves on this computer as you type.</p>
   </div>
   <div class="sp"></div>
+  <button type="button" id="goQs" class="primary noprint" style="margin-right:10px">Type answers here &#8595;</button>
   <span id="saveStamp" aria-live="polite"></span>
   <button id="newBtn" class="primary" type="button" title="Saves this candidate to the list below and clears the form for your next call">Save + next candidate</button>
 </header>
@@ -746,9 +747,18 @@ function ghlProblems(v){
   if(v.result==="pass"){
     if(!v.apply_link) w.push("this plant's Fortrex apply link (ask Roland, the candidate would get a text with no link)");
     if(!v.shifts) w.push("question "+qNum(1)+" (shifts)");
-    [["standing",3],["transportation",4],["attendance",5],["background",6],["job_fit",9],["long_term",10]].forEach(function(x){ if(!v[x[0]]) w.push("the pick-one answer on question "+qNum(x[1])); });
   }
   return w;
+}
+/* Soft check (Dec 8, 2026): unanswered pick-one questions no longer block a submit.
+   Starsky sees what is blank and can go back or send anyway. */
+var PJN_SEND_ANYWAY = false;
+function ghlSoftGaps(v){
+  var w = [];
+  if(v.result==="pass"){
+    [["standing",3],["transportation",4],["attendance",5],["background",6],["job_fit",9],["long_term",10]].forEach(function(x){ if(!v[x[0]]) w.push(qNum(x[1])); });
+  }
+  return w.sort(function(a,b){return a-b;}).map(function(n){return "question "+n;});
 }
 var GHL_CONTACTS = "https://app.gohighlevel.com/v2/location/L8sht89AnlXjVaPQ7cRx/contacts/smart_list/All";
 function pjnModal(opts){
@@ -813,6 +823,14 @@ $("sendGhl").onclick = function(){
   if(w.length){
     st.style.color="var(--warn)"; st.textContent = "Fill in first: " + w.join("; ") + ".";
     pjnModal({title:"A few things are missing", color:"#b45309", body:"Fill these in first:\n• " + w.join("\n• "), buttons:[{label:"OK", primary:true}]});
+    return;
+  }
+  var soft = ghlSoftGaps(v);
+  if(soft.length && !PJN_SEND_ANYWAY){
+    st.style.color="var(--warn)"; st.textContent = "Not answered yet: " + soft.join(", ") + ".";
+    pjnModal({title:"Some questions are blank", color:"#b45309",
+      body:"Not answered: " + soft.join(", ") + ".\n\nYou can go back and fill them in, or send it now and they will show as blank in the GHL note.",
+      buttons:[{label:"Go back"}, {label:"Send anyway", primary:true, onClick:function(){ setTimeout(function(){ PJN_SEND_ANYWAY = true; try{ $("sendGhl").onclick(); } finally { PJN_SEND_ANYWAY = false; } }, 0); }}]});
     return;
   }
   var what = v.result==="pass" ? "Card moves to Screen passed. They get the apply-link text and email right away."
@@ -1261,8 +1279,20 @@ function pjnPrefill(){
   setDefaultSrc(); saveAns(); renderScript(); refresh(); pjnPersistNow();
   pjnMsg("Loaded " + cap(P.first) + " " + cap(P.last) + " from GHL" + (p ? " (" + p.city + ", " + p.st + ")" : "") + ". Fill in the rest on the call.");
 }
+/* Jump to the screening questions (answer boxes sit under each question) */
+function pjnGoQs(){
+  try{ $("tabS").click(); }catch(e){}
+  var q = document.querySelector("#script .q") || $("script");
+  if(!q) return;
+  q.scrollIntoView({behavior:"smooth", block:"start"});
+  var f = document.querySelector("#script input.q-ans");
+  if(f){ f.style.outline = "3px solid #F59E0B"; setTimeout(function(){ f.style.outline = ""; try{ f.focus({preventScroll:true}); }catch(e){} }, 1800); }
+}
+if($("goQs")) $("goQs").onclick = pjnGoQs;
+var _hadHash = /=/.test(location.hash || "");
 pjnPrefill();
-window.addEventListener("hashchange", pjnPrefill);
+if(_hadHash) setTimeout(pjnGoQs, 600);
+window.addEventListener("hashchange", function(){ pjnPrefill(); setTimeout(pjnGoQs, 400); });
 
 refresh();
 </script>
