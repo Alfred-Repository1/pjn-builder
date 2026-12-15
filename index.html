@@ -105,6 +105,7 @@ input.bad{border-color:#b00020;background:#FDECEF}
 .qr .qb{display:flex;gap:6px;flex-wrap:wrap}
 .qr .qb button{padding:5px 10px;font-size:13px}
 .qr .qb button.arm{background:#FFF7ED;border-color:#FED7AA;color:var(--warn);font-weight:bold}
+.qr .qbd{display:flex;gap:6px;flex-wrap:wrap}
 .qempty{color:var(--muted);font-size:13px;border-top:1px solid var(--line);padding:10px 2px}
 .badge{display:inline-block;font-size:11.5px;font-weight:bold;padding:2px 8px;border-radius:999px;border:1px solid transparent}
 .b-sent{background:#E7F5EE;color:var(--ok);border-color:#BFE3CF}
@@ -119,6 +120,20 @@ input.bad{border-color:#b00020;background:#FDECEF}
 a.btn{display:inline-block;text-decoration:none;font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--ink);padding:8px 14px}
 a.btn.primary{background:var(--red);border-color:var(--red);color:#fff;font-weight:bold}
 a.btn[aria-disabled=true]{opacity:.5;cursor:not-allowed;pointer-events:none}
+.queue details>summary{display:flex;gap:8px 14px;flex-wrap:wrap;align-items:center;cursor:pointer;list-style:none}
+.queue details>summary::-webkit-details-marker{display:none}
+.queue details>summary::before{content:"\25B8";color:var(--red);font-size:16px;line-height:1}
+.queue details[open]>summary::before{content:"\25BE"}
+.queue summary h2{margin:0}
+.queue summary .qsum{color:var(--muted);font-size:13px}
+.queue details[open]>.hint{margin-top:8px}
+#qList{max-height:420px;overflow:auto}
+.qhead{display:flex;gap:6px 14px;align-items:center;border-top:1px solid var(--line);padding:6px 2px;flex-wrap:wrap}
+.qhead button{border:0;background:none;padding:4px 0;font-size:12.5px;font-weight:bold;color:var(--muted);text-align:left;white-space:nowrap}
+.qhead button.on{color:var(--ink)}
+@media (min-width:900px){
+  .qhead,.qr .qi{display:grid;grid-template-columns:170px 125px 95px 165px auto;justify-content:start}
+}
 @media print{.queue{display:none!important}}
 @media print{
   body{background:#fff}
@@ -158,7 +173,8 @@ a.btn[aria-disabled=true]{opacity:.5;cursor:not-allowed;pointer-events:none}
 
 <section class="queue" id="queueWrap">
   <div class="card">
-    <h2>Saved candidates</h2>
+    <details id="qBox">
+    <summary><h2>Saved candidates</h2><span class="qsum" id="qSum"></span></summary>
     <p class="hint">You do not have to wait for a résumé. Finish the call, click Save + next candidate, and keep calling. When a résumé comes in, find the person here, click Open, upload the résumé and finish the submission.</p>
     <div class="qtop">
       <div class="tabs" id="qTabs" style="margin-bottom:0">
@@ -168,12 +184,19 @@ a.btn[aria-disabled=true]{opacity:.5;cursor:not-allowed;pointer-events:none}
       </div>
       <input id="qSearch" type="search" placeholder="Search name, phone or plant" aria-label="Search name, phone or plant">
     </div>
+    <div class="qhead" id="qHead" role="group" aria-label="Sort saved candidates">
+      <button type="button" data-s="name">Name</button>
+      <button type="button" data-s="plant">Plant</button>
+      <button type="button" data-s="result">Result</button>
+      <button type="button" data-s="date">Date saved</button>
+    </div>
     <div id="qList"></div>
     <div class="actions">
       <button type="button" id="qDownload">Download backup</button>
       <button type="button" id="qLoadBtn">Load backup</button>
       <input type="file" id="qLoadFile" accept=".json,application/json" hidden>
     </div>
+    </details>
     <div class="status" id="qStatus"></div>
   </div>
 </section>
@@ -982,7 +1005,7 @@ renderBrief(); renderScript(); showTab("s");
 })();
 
 /* ---------- Saved candidates queue (this computer only, localStorage) ---------- */
-var QKEY = "pjn-candidates-v1", CUR_ID = null, QUEUE = [], QFILTER = "waiting", QARM = {}, _pt = null, _msgUntil = 0;
+var QKEY = "pjn-candidates-v1", CUR_ID = null, QUEUE = [], QFILTER = "waiting", QSORT = {by:"date", dir:-1}, QARM = {}, _pt = null, _msgUntil = 0;
 var FOLLOW_MS = 2*24*60*60*1000;
 function pjnId(){ return "c" + Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
 function pjnTime(ts){ try{ return new Date(ts).toLocaleTimeString([], {hour:"numeric", minute:"2-digit"}); }catch(e){ return ""; } }
@@ -1077,13 +1100,23 @@ function qRender(){
   QUEUE.forEach(function(r){ if(counts[r.status]==null) r.status = "waiting"; counts[r.status]++; });
   var LBL = {waiting:"Waiting on résumé", resume:"Résumé in", done:"Done / not a fit"};
   document.querySelectorAll("#qTabs button").forEach(function(b){ var f = b.dataset.f; b.textContent = LBL[f] + " (" + counts[f] + ")"; b.classList.toggle("on", f===QFILTER); });
+  $("qSum").textContent = counts.waiting + " waiting on résumé, " + counts.resume + " résumé in, " + counts.done + " done";
+  document.querySelectorAll("#qHead button").forEach(function(b){
+    var on = b.dataset.s===QSORT.by; b.classList.toggle("on", on);
+    b.textContent = {name:"Name", plant:"Plant", result:"Result", date:"Date saved"}[b.dataset.s] + (on ? (QSORT.dir>0 ? " \u25B2" : " \u25BC") : " \u21C5");
+    b.setAttribute("aria-label", b.textContent.slice(0,-2) + (on ? (QSORT.dir>0 ? ", sorted ascending" : ", sorted descending") : ", click to sort"));
+  });
   var q = ($("qSearch").value||"").trim().toLowerCase(), qd = q.replace(/\D/g,"");
   var rows = QUEUE.filter(function(r){
     if(r.status!==QFILTER) return false;
     if(!q) return true;
     var s = r.form, hay = (pjnName(s) + " " + (s.phone||"") + " " + qPlant(s) + " " + ((PLANTS.find(function(x){ return x.id===s.plant; })||{}).label||"")).toLowerCase();
     return hay.indexOf(q)>=0 || (qd.length>=3 && String(s.phone||"").replace(/\D/g,"").indexOf(qd)>=0);
-  }).sort(function(a,b){ return (b.updated||0)-(a.updated||0); });
+  }).sort(function(a,b){
+    var key = {name:function(r){ return pjnName(r.form); }, plant:function(r){ return qPlant(r.form); }, result:function(r){ return r.form.sResult||"pass"; }}[QSORT.by];
+    var c = key ? key(a).localeCompare(key(b), undefined, {sensitivity:"base"})*QSORT.dir : ((a.updated||0)-(b.updated||0))*QSORT.dir;
+    return c || (b.updated||0)-(a.updated||0);
+  });
   if(!rows.length){ $("qList").innerHTML = "<div class='qempty'>" + (q ? "No one matches that search in this list." : "No one here yet.") + "</div>"; return; }
   var armed = function(k){ return QARM[k] && now-QARM[k] < 4000; };
   $("qList").innerHTML = rows.map(function(r){
@@ -1092,13 +1125,13 @@ function qRender(){
     var b = function(act, label, armLabel){ var k = act+":"+r.id, a = armLabel && armed(k); return "<button type='button' data-act='"+act+"' data-id='"+esc(r.id)+"'"+(a?" class='arm'":"")+">"+esc(a?armLabel:label)+"</button>"; };
     return "<div class='qr"+(cur?" cur":"")+"'><div class='qi'><div class='qn'><b>"+esc(pjnName(s))+"</b><small>"+esc(String(s.phone||"").trim() ? fmtPhone(s.phone) : "No phone")+"</small></div>"
       + "<span>"+esc(qPlant(s))+"</span>"
-      + "<span>Result: "+esc(s.sResult||"pass")+"</span><span>Saved "+esc(pjnDate(r.updated||r.created))+"</span>"
+      + "<span>Result: "+esc(s.sResult||"pass")+"</span><span>Saved "+esc(pjnDate(r.updated||r.created))+"</span><div class='qbd'>"
       + (cur ? "<i class='badge b-cur'>Open now</i>" : "")
       + (r.sent ? "<i class='badge b-sent' title='Sent "+esc(pjnDate(r.sentAt))+(r.sentPhone||r.sentEmail ? " to "+esc([r.sentPhone ? fmtPhone(r.sentPhone) : "", r.sentEmail||""].filter(Boolean).join(" / ")) : "")+"'>Sent to GHL</i>" : "")
       + (fu ? "<i class='badge b-fu'>Follow up</i>" : "")
       + (r.status==="waiting" ? "<i class='badge b-need'>Needs résumé</i>" : "")
       + (r.uploadedAt ? "<i class='badge b-od' title='Uploaded "+esc(pjnDate(r.uploadedAt))+"'>Uploaded to OneDrive</i>" : "")
-      + "</div><div class='qb'>"
+      + "</div></div><div class='qb'>"
       + b("open", "Open", (!cur && pjnHasContent() && !CUR_ID) ? "Form not saved. Click again to open" : "")
       + (r.status!=="resume" ? b("resume", "Mark résumé in") : "")
       + (r.status!=="done" ? b("done", "Done / not a fit") : "")
@@ -1136,6 +1169,14 @@ $("qList").addEventListener("click", function(e){
 });
 $("qTabs").onclick = function(e){ var b = e.target.closest("button[data-f]"); if(!b) return; QFILTER = b.dataset.f; QARM = {}; qRender(); };
 $("qSearch").addEventListener("input", qRender);
+$("qHead").onclick = function(e){
+  var b = e.target.closest("button[data-s]"); if(!b) return;
+  QSORT = {by:b.dataset.s, dir: QSORT.by===b.dataset.s ? -QSORT.dir : (b.dataset.s==="date" ? -1 : 1)};
+  QARM = {}; qRender();
+};
+/* Starts closed so it does not push the form down; remembers the last choice on this computer. */
+try{ $("qBox").open = localStorage.getItem("pjn-queue-open")==="1"; }catch(e){}
+$("qBox").addEventListener("toggle", function(){ try{ localStorage.setItem("pjn-queue-open", this.open ? "1" : "0"); }catch(e){} });
 $("qDownload").onclick = function(){
   pjnPersistNow();
   var d = new Date(), pad = function(n){ return String(n).padStart(2,"0"); };
