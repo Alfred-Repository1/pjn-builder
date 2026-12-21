@@ -1332,7 +1332,7 @@ function pjnGoQs(){
   if(f){ f.style.outline = "3px solid #F59E0B"; setTimeout(function(){ f.style.outline = ""; try{ f.focus({preventScroll:true}); }catch(e){} }, 1800); }
 }
 if($("goQs")) $("goQs").onclick = pjnGoQs;
-var PJN_START_MODE = /(^|[#&])mode=offer(&|$)/.test(location.hash || "") ? "offer" : "";
+var PJN_START_MODE = (function(m){ return m ? m[2] : ""; })((location.hash || "").match(/(^|[#&])mode=(offer|interview)(&|$)/));
 var _hadHash = /=/.test(location.hash || "");
 pjnPrefill();
 if(_hadHash) setTimeout(pjnGoQs, 600);
@@ -1397,7 +1397,13 @@ body.offer-mode #offerView{display:block}
 .ov-save .st{font-size:14px;font-weight:600}
 .ov-empty{text-align:center;color:var(--muted);padding:40px 10px;font-size:15px}
 .ov-prev{font-size:12px;color:var(--muted);white-space:pre-wrap;margin-top:8px}
-@media(max-width:720px){.ov-facts{grid-template-columns:repeat(2,1fr)}.ov-outcome{grid-template-columns:repeat(2,1fr)}.ov-name{font-size:22px}}
+.ov-outcome.iv{grid-template-columns:repeat(5,1fr)}
+.ov-outcome button.on[data-v=scheduled],.ov-outcome button.on[data-v=resched]{border-color:#3B6FE0;background:#F2F6FF}
+.ov-outcome button.on[data-v=showed]{border-color:var(--ok);background:#EEF9F3}
+.ov-outcome button.on[data-v=noshow]{border-color:#B0122A;background:#FDF0F2}
+.ov-outcome button.on[data-v=canceled]{border-color:#6b7280;background:#F3F4F6}
+.ov-when{display:flex;gap:8px;flex-wrap:wrap}
+@media(max-width:720px){.ov-outcome.iv{grid-template-columns:repeat(2,1fr)}.ov-facts{grid-template-columns:repeat(2,1fr)}.ov-outcome{grid-template-columns:repeat(2,1fr)}.ov-name{font-size:22px}}
 </style>
 <section id="offerView" aria-label="Offer call">
   <div class="ov-search">
@@ -1413,7 +1419,8 @@ var OFFER_HOOK = "https://services.leadconnectorhq.com/hooks/L8sht89AnlXjVaPQ7cR
 /* Roland's rule (Dec 2026): Streamwood + Morrow need background AND drug; Oakland background only; others neither */
 var OFFER_REQ = {mo:{bg:1,drug:1}, sw:{bg:1,drug:1}, oa:{bg:1,drug:0}};
 var BONUS = "$250 for perfect attendance your first 4 weeks";
-var O = {}, CAND = null, LAST_RES = [];
+var O = {}, IV = {}, CAND = null, LAST_RES = [], MODE = "screen";
+var INT_HOOK = "https://services.leadconnectorhq.com/hooks/L8sht89AnlXjVaPQ7cRx/webhook-trigger/dd3258f7-f1af-5b11-8a7b-91abf5b7ffc2";
 var $o = function(id){ return document.getElementById(id); };
 var e = function(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); };
 function plantOf(form){ return PLANTS.find(function(p){ return p.id===(form||{}).plant; }) || plantObj(); }
@@ -1421,16 +1428,22 @@ function req(pid){ return OFFER_REQ[pid] || {bg:0,drug:0}; }
 function okey(c){ return "pjn-offer-" + (normPhone(c.phone) || c.id || "x"); }
 function loadO(c){ try{ return JSON.parse(localStorage.getItem(okey(c))||"null") || {}; }catch(x){ return {}; } }
 function saveO(){ if(!CAND) return; try{ localStorage.setItem(okey(CAND), JSON.stringify(O)); }catch(x){} }
+function ikey(c){ return "pjn-int-" + (normPhone(c.phone) || c.id || "x"); }
+function loadI(c){ try{ return JSON.parse(localStorage.getItem(ikey(c))||"null") || {}; }catch(x){ return {}; } }
+function saveI(){ if(!CAND) return; try{ localStorage.setItem(ikey(CAND), JSON.stringify(IV)); }catch(x){} }
+function draw(){ if(MODE==="interview") renderIv(); else render(); }
 
 /* ---------- mode toggle in the header ---------- */
 var seg = document.createElement("div"); seg.id = "modeSeg"; seg.setAttribute("role","tablist");
-seg.innerHTML = '<button type="button" data-m="screen" class="on">Screening</button><button type="button" data-m="offer">Offer call</button>';
+seg.innerHTML = '<button type="button" data-m="screen" class="on">Screening</button><button type="button" data-m="interview">Interview</button><button type="button" data-m="offer">Offer call</button>';
 var hdr = document.querySelector("header.top .sp"); hdr.parentNode.insertBefore(seg, hdr.nextSibling);
 seg.onclick = function(ev){ var b = ev.target.closest("button"); if(b) setMode(b.dataset.m); };
 function setMode(m){
-  document.body.classList.toggle("offer-mode", m==="offer");
+  MODE = m;
+  document.body.classList.toggle("offer-mode", m!=="screen");
   seg.querySelectorAll("button").forEach(function(b){ b.classList.toggle("on", b.dataset.m===m); });
-  if(m==="offer"){ if(!CAND) pickCurrent(); render(); setTimeout(function(){ if(!CAND) $o("ovSearch").focus(); }, 50); }
+  $o("offerView").setAttribute("aria-label", m==="interview" ? "Interview" : "Offer call");
+  if(m!=="screen"){ if(!CAND) pickCurrent(); draw(); setTimeout(function(){ if(!CAND) $o("ovSearch").focus(); }, 50); }
   try{ localStorage.setItem("pjn-mode", m); }catch(x){}
 }
 /* the main sections live in <main> or top-level sections; wrap non-header sections so the toggle can hide them */
@@ -1449,7 +1462,7 @@ function candFromForm(form, id){
 }
 function pickCurrent(){
   var s = pjnState(); if(!pjnHasId(s)) return;
-  CAND = candFromForm(s, CUR_ID); O = loadO(CAND);
+  CAND = candFromForm(s, CUR_ID); O = loadO(CAND); IV = loadI(CAND);
 }
 function allCands(){
   var list = QUEUE.map(function(r){ return {r:r, c:candFromForm(r.form, r.id)}; });
@@ -1470,9 +1483,9 @@ function showResults(){
   LAST_RES = search(q);
   if(!q.trim() && document.activeElement!==$o("ovSearch")){ box.classList.remove("show"); return; }
   box.innerHTML = LAST_RES.length ? LAST_RES.map(function(x,i){ var c = x.c;
-      var st = x.r && x.r.offer ? " | offer: " + x.r.offer : (x.r && x.r.sent ? " | screened" : "");
+      var st = x.r && x.r.offer ? " | offer: " + x.r.offer : (x.r && x.r.interview ? " | interview: " + x.r.interview : (x.r && x.r.sent ? " | screened" : ""));
       return '<div class="ov-res" role="option" data-i="'+i+'"><div><b>'+e(c.first+" "+c.last)+'</b><br><span>'+e(c.plant.city+", "+c.plant.st)+(c.phone?" | "+e(fmtPhone(c.phone)):"")+e(st)+'</span></div><span>Open &rsaquo;</span></div>'; }).join("")
-    : '<div class="ov-empty" style="padding:18px">No saved candidate matches. Open them from GHL with their Submission Builder link, then tap Offer call.</div>';
+    : '<div class="ov-empty" style="padding:18px">No saved candidate matches. Open them from GHL with their Submission Builder link, then tap Interview or Offer call.</div>';
   box.classList.add("show");
 }
 $o("ovSearch").addEventListener("input", showResults);
@@ -1482,8 +1495,8 @@ $o("ovResults").addEventListener("mousedown", function(ev){ var d = ev.target.cl
 document.addEventListener("click", function(ev){ if(!ev.target.closest(".ov-search")) $o("ovResults").classList.remove("show"); });
 function openCand(x){
   if(x.r && x.r.id!==CUR_ID){ if(pjnHasId(pjnState())) pjnPersistNow(); pjnApply(x.r.form); CUR_ID = x.r.id; }
-  CAND = x.c; O = loadO(CAND);
-  $o("ovSearch").value = ""; $o("ovResults").classList.remove("show"); render();
+  CAND = x.c; O = loadO(CAND); IV = loadI(CAND);
+  $o("ovSearch").value = ""; $o("ovResults").classList.remove("show"); draw();
 }
 
 /* ---------- render ---------- */
@@ -1616,10 +1629,87 @@ async function send(){
     render(); say("\u2713 Saved to GHL at " + pjnTime(O.sentAt) + ".", "var(--ok)");
   }catch(err){ say("Not sent. Check your internet and try again. The note is saved on this computer.", "var(--warn)"); }
 }
+
+/* ---------- Interview mode ---------- */
+var IV_RES = [["scheduled","Scheduled","Confirmation text goes out"],["showed","Showed","Moves to Interview showed"],["noshow","No-show","Recruiter gets a call task"],["resched","Rescheduled","New confirmation text"],["canceled","Canceled","Plant or candidate canceled"]];
+function ivWhen(){
+  if(!IV.date) return "";
+  var d = new Date(IV.date + "T" + (IV.time || "12:00")), day = d.toLocaleDateString([], {weekday:"long", month:"short", day:"numeric"});
+  return IV.time ? day + " at " + pjnTime(d) : day;
+}
+function ivChips(key, opts){ return '<span class="chips" data-k="'+key+'">' + opts.map(function(o){ return '<button type="button" class="'+(IV[key]===o[0]?"on ":"")+(o[2]||"")+'" data-v="'+e(o[0])+'">'+e(o[1])+'</button>'; }).join("") + '</span>'; }
+function renderIv(){
+  var B = $o("ovBody");
+  if(!CAND){ B.innerHTML = '<div class="ov-card ov-empty">Search a candidate above to log their interview.<br><small>Use this when the plant sets an interview, when we set one, and right after it happens.</small></div>'; return; }
+  var c = CAND, p = c.plant, info = (typeof PLANT_INFO!=="undefined" && PLANT_INFO[p.id]) || {}, first = c.first || "there";
+  var ghl = $o("callGhl") && $o("callGhl").style.display!=="none" ? $o("callGhl").href : "";
+  var when = ivWhen() || "[day] at [time]";
+  B.innerHTML =
+  '<div class="ov-card"><div class="ov-head"><div><div class="ov-name">'+e(c.first+" "+c.last)+'</div>'
+  + '<div class="ov-sub">'+e(p.cust+" | "+p.city+", "+p.st)+(c.phone?' | <a href="tel:'+e(normPhone(c.phone))+'">'+e(fmtPhone(c.phone))+'</a>':"")+(c.email?" | "+e(c.email):"")+'</div>'
+  + (IV.sentAt?'<span class="ov-pill ok">Logged to GHL '+e(pjnDate(IV.sentAt))+'</span>':"")
+  + (IV.result?'<span class="ov-pill">'+e((IV_RES.find(function(r){return r[0]===IV.result;})||[0,""])[1])+'</span>':"")+'</div><div class="sp"></div>'
+  + (ghl?'<a class="btn" href="'+e(ghl)+'" target="_blank" rel="noopener" style="background:#0a7a32;color:#fff;border:0;font-weight:700">&#9742; Open in GHL</a>':"")+'</div></div>'
+  + '<div class="ov-card">'
+  + '<div class="ov-step"><div class="ov-num">1</div><div><h3>Who set the interview?</h3>'
+  + q("Set by", ivChips("by",[["plant","The plant"],["pjn","We did"]]))
+  + '<div class="ov-q"><label>Interview day and time</label><span class="ov-when"><input type="date" id="ivDate" value="'+e(IV.date||"")+'"><input type="time" id="ivTime" value="'+e(IV.time||"")+'" style="max-width:150px;border-radius:10px"></span></div>'
+  + (IV.by==="pjn" ? '<div class="ov-say">"Great news '+e(first)+', the '+e(p.city)+' plant wants to meet you. Your interview is '+e(when)+(info.addr?' at '+e(info.addr):'')+'. Bring your photo ID and get there 10 minutes early. Can you make that?"</div>' : '')
+  + '</div></div>'
+  + '<div class="ov-step"><div class="ov-num">2</div><div><h3>Notes</h3>'
+  + '<div class="ov-q" style="display:block"><textarea id="ivNotes" rows="3" placeholder="Who at the plant set it, anything the candidate said">'+e(IV.notes||"")+'</textarea></div>'
+  + '</div></div></div>'
+  + '<div class="ov-card"><h3 style="margin:0 0 4px">Where does it stand?</h3><div class="ov-sub">Pick Scheduled when it gets set. Come back after and pick Showed or No-show.</div>'
+  + '<div class="ov-outcome iv" id="ivOutcome">'
+  + IV_RES.map(function(o){ return '<button type="button" data-v="'+o[0]+'" class="'+(IV.result===o[0]?"on":"")+'">'+o[1]+'<small>'+o[2]+'</small></button>'; }).join("")
+  + '</div></div>'
+  + '<div class="ov-save"><button type="button" class="primary" id="ivSave">Save interview to GHL</button><button type="button" id="ivCopy">Copy note</button><span class="st" id="ovSt"></span></div>'
+  + '<div class="ov-prev" id="ivPrev"></div>';
+  var B2 = $o("ovBody");
+  B2.querySelectorAll(".chips").forEach(function(g){ g.onclick = function(ev){ var b = ev.target.closest("button"); if(!b) return;
+    IV[g.dataset.k] = IV[g.dataset.k]===b.dataset.v ? "" : b.dataset.v; saveI(); renderIv(); }; });
+  $o("ivOutcome").onclick = function(ev){ var b = ev.target.closest("button"); if(!b) return; IV.result = b.dataset.v;
+    $o("ivOutcome").querySelectorAll("button").forEach(function(x){ x.classList.toggle("on", x.dataset.v===IV.result); }); saveI(); ivPrev(); };
+  ["ivDate","ivTime"].forEach(function(id){ $o(id).addEventListener("change", function(){ IV.date=$o("ivDate").value; IV.time=$o("ivTime").value; if(!IV.result) IV.result = "scheduled"; saveI(); renderIv(); }); });
+  $o("ivNotes").addEventListener("input", function(){ IV.notes = $o("ivNotes").value; saveI(); ivPrev(); });
+  $o("ivSave").onclick = sendIv;
+  $o("ivCopy").onclick = function(){ navigator.clipboard.writeText(ivNote()).then(function(){ say("Note copied.", "var(--ok)"); }, function(){ say("Copy failed. Select the note below and copy it.", "var(--warn)"); }); };
+  ivPrev();
+}
+function ivLabel(){ return (IV_RES.find(function(r){ return r[0]===IV.result; })||[0,"Not set"])[1]; }
+function ivNote(){
+  var d = new Date();
+  return "Interview " + ivLabel().toUpperCase() + " | Logged " + (d.getMonth()+1)+"/"+d.getDate()+"/"+d.getFullYear()+" "+pjnTime(d)
+    + " | Plant: " + CAND.plant.city + ", " + CAND.plant.st
+    + " | Set by: " + ({plant:"Plant",pjn:"Plant Jobs Now"}[IV.by] || "-")
+    + " | When: " + (ivWhen() || "-")
+    + (IV.notes ? " | Notes: " + IV.notes : "");
+}
+function ivPrev(){ var p = $o("ivPrev"); if(p) p.textContent = CAND ? "GHL note: " + ivNote() : ""; }
+async function sendIv(){
+  if(!CAND) return;
+  if(!IV.by){ say("Pick who set the interview first.", "var(--warn)"); return; }
+  if(!IV.result){ say("Pick where it stands first.", "var(--warn)"); return; }
+  if((IV.result==="scheduled"||IV.result==="resched") && !IV.date){ say("Add the interview day so the candidate gets the right confirmation.", "var(--warn)"); $o("ivDate").focus(); return; }
+  if(!normPhone(CAND.phone)){ say("This candidate has no phone number. Add it on the Screening side first.", "var(--warn)"); return; }
+  var stage = {scheduled:"set",resched:"set",showed:"showed",noshow:"noshow",canceled:"canceled"}[IV.result];
+  var tags = [IV.by==="pjn" ? "pjn-interview-by-us" : "pjn-interview-by-plant", "pjn-interview-" + stage];
+  var v = { first_name: CAND.first, last_name: CAND.last, phone: e164(CAND.phone), email: (CAND.email||"").trim(),
+    plant: CAND.plant.city + ", " + CAND.plant.st, interview_by: IV.by==="pjn" ? "Plant Jobs Now" : "Plant",
+    interview_date: IV.date || "", interview_when: ivWhen(), interview_result: ivLabel()==="Rescheduled" ? "Rescheduled" : ivLabel(),
+    interview_stage: stage, interview_tags: tags.join(","), interview_note: ivNote(), logged_by: (localStorage.getItem("pjn-recruiter")||"") };
+  say("Sending to GHL...");
+  try{
+    await fetch(INT_HOOK, {method:"POST", mode:"no-cors", body:new URLSearchParams(v)});
+    IV.sentAt = Date.now(); saveI();
+    var r = pjnFind(CAND.id); if(r){ r.interview = ivLabel(); r.updated = IV.sentAt; qSave(); try{ qRender(); }catch(x){} }
+    renderIv(); say("\u2713 Saved to GHL at " + pjnTime(IV.sentAt) + ". " + ({set:"Confirmation text is going out.",showed:"Moved to Interview showed.",noshow:"Recruiter got a call task.",canceled:"Marked canceled."}[stage]||""), "var(--ok)");
+  }catch(err){ say("Not sent. Check your internet and try again. It's saved on this computer.", "var(--warn)"); }
+}
 /* Start in offer mode when the link says so (GHL "Offer call" link) */
 var start = (typeof PJN_START_MODE!=="undefined" && PJN_START_MODE) || "";
-if(start==="offer"){ setMode("offer"); }
-window.addEventListener("hashchange", function(ev){ if(/(^|[#&])mode=offer/.test((ev&&ev.newURL)||location.hash)){ CAND = null; setTimeout(function(){ setMode("offer"); }, 50); } });
+if(start==="offer" || start==="interview"){ setMode(start); }
+window.addEventListener("hashchange", function(ev){ var mm = ((ev&&ev.newURL)||location.hash).match(/(^|[#&])mode=(offer|interview)/); if(mm){ CAND = null; setTimeout(function(){ setMode(mm[2]); }, 50); } });
 })();
 </script>
 
