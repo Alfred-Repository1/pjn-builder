@@ -425,7 +425,7 @@ function mailHtml(v){
 <p>Hi ${esc(v.mgrFirst||"team")},</p>
 <p>Attached, please find the resume of ${esc(v.name||"[Name]")} for the sanitation role at ${esc(plantTxt)}. ${esc(v.why)}</p>
 ${v.highlights.length?`<ul>${v.highlights.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:""}
-<p>${row("Name",v.name)}${row("Email",v.email)}${row("Phone",v.phone)}${row("Location",[v.city,v.st].filter(Boolean).join(", "))}${row("Shifts",v.shifts)}${row("Compensation",v.pay)}${row("Reason for Job Search",v.reason)}${row("Availability to Interview",v.avail)}${row("Start Date",v.start)}</p>
+<p>${row("Name",v.name)}${row("Email",v.email)}${row("Phone",v.phone)}${row("Location",[v.city,v.st].filter(Boolean).join(", "))}${row("Work Authorization",(typeof pickOut==="function"?pickOut(11):""))}${row("Shifts",v.shifts)}${row("Compensation",v.pay)}${row("Reason for Job Search",v.reason)}${row("Availability to Interview",v.avail)}${row("Start Date",v.start)}</p>
 ${SIG}</div>`;
 }
 function renderMail(v){
@@ -523,7 +523,7 @@ var PLANT_INFO = {
 var LANG_NAME = {en:"English", es:"Spanish", ht:"Haitian Creole"};
 var SCRIPTS = {
  en:{
-  h:{open:"1. Open the call", job:"2. Explain the job", qs:"3. Ask the 11 questions", pass:"4a. If they pass", fail:"4b. If they are not a fit"},
+  h:{open:"1. Open the call", job:"2. Explain the job", qs:"3. Ask the 12 questions", pass:"4a. If they pass", fail:"4b. If they are not a fit"},
   openWeb:"Hi {first}, this is Starsky with Plant Jobs Now, part of Endpoint Associates. Thanks for applying for the plant sanitation job in {city}, {st}. Do you have about 10 minutes for a few quick questions?",
   openSrc:"Hi {first}, this is Starsky with Plant Jobs Now, part of Endpoint Associates. I saw your sanitation experience and wanted to tell you about a full-time plant sanitation job in {city}, {st}. Do you have about 10 minutes?",
   noTime:"No problem. Is it OK if I text you a link to pick a time that works for you?",
@@ -538,12 +538,13 @@ var SCRIPTS = {
      "The plant does an in-person interview. What days and times work for you this week?",
      "If you are hired, when can you start?",
      "This job is hands-on. You are on your feet most of the shift, bending, lifting and cleaning the same machines and floors with hoses and brushes. You will be around {env}, and you wear boots, gloves and safety gear the whole time. Are you OK with that kind of work?",
-     "Are you looking for a long-term job? What would make you want to stay?"],
+     "Are you looking for a long-term job? What would make you want to stay?",
+     "Are you legally authorized to work in the US? What is your work authorization: US citizen, green card holder, or a work permit? You will need to show those documents on your first day."],
   pass:"Great news, you are a good fit. Here is what happens next:\n1. I will text and email you the link to apply. Where it asks how you heard about the job or who referred you, type ENDPOINT ASSOCIATES - EA TALENT. If you had a profile with them before, use a new email address.\n2. When you finish, reply DONE to my text.\n3. Send me your résumé by text or email today. We can't send you to the plant without it.\nAlso, you earn $100 for every friend you refer who gets hired and works 8 weeks.",
   fail:"Thank you for your time today. This job is not the right match right now, but we will keep your information on file."
  },
  es:{
-  h:{open:"1. Abrir la llamada", job:"2. Explicar el trabajo", qs:"3. Hacer las 11 preguntas", pass:"4a. Si califica", fail:"4b. Si no califica"},
+  h:{open:"1. Abrir la llamada", job:"2. Explicar el trabajo", qs:"3. Hacer las 12 preguntas", pass:"4a. Si califica", fail:"4b. Si no califica"},
   openWeb:"Hola {first}, le habla Starsky de Plant Jobs Now, parte de Endpoint Associates. Gracias por aplicar al trabajo de sanitización de planta en {city}, {st}. ¿Tiene unos 10 minutos para unas preguntas rápidas?",
   openSrc:"Hola {first}, le habla Starsky de Plant Jobs Now, parte de Endpoint Associates. Vi su experiencia en sanitización y quería contarle de un trabajo de tiempo completo en sanitización de planta en {city}, {st}. ¿Tiene unos 10 minutos?",
   noTime:"No hay problema. ¿Le puedo enviar un mensaje de texto con un enlace para escoger una hora que le funcione?",
@@ -558,12 +559,13 @@ var SCRIPTS = {
      "La planta hace una entrevista en persona. ¿Qué días y horas le funcionan esta semana?",
      "Si lo contratan, ¿cuándo puede empezar?",
      "Es un trabajo físico. Va a estar de pie casi todo el turno, agachándose, levantando cosas y limpiando las mismas máquinas y pisos con mangueras y cepillos. Va a estar cerca de {env}, y usa botas, guantes y equipo de seguridad todo el tiempo. ¿Está bien con ese tipo de trabajo?",
-     "¿Busca un trabajo a largo plazo? ¿Qué le haría querer quedarse?"],
+     "¿Busca un trabajo a largo plazo? ¿Qué le haría querer quedarse?",
+     "¿Está autorizado legalmente para trabajar en los Estados Unidos? ¿Cuál es su autorización de trabajo: ciudadano americano, residente permanente (green card) o permiso de trabajo? Tendrá que mostrar esos documentos el primer día."],
   pass:"¡Buenas noticias, usted califica! Esto es lo que sigue:\n1. Le voy a enviar por texto y correo el enlace para aplicar. Donde pregunte cómo se enteró del trabajo o quién lo refirió, escriba ENDPOINT ASSOCIATES - EA TALENT. Si antes tuvo un perfil con ellos, use un correo electrónico nuevo.\n2. Cuando termine, responda LISTO a mi mensaje.\n3. Envíeme su currículum (résumé) por texto o correo hoy. No lo podemos enviar a la planta sin él.\nAdemás, gana $100 por cada amigo que refiera que sea contratado y trabaje 8 semanas.",
   fail:"Gracias por su tiempo hoy. Este trabajo no es el adecuado en este momento, pero vamos a guardar su información."
  },
  ht:{
-  h:{open:"1. Louvri apèl la", job:"2. Eksplike travay la", qs:"3. Poze 11 kesyon yo", pass:"4a. Si li pase", fail:"4b. Si li pa bon match"},
+  h:{open:"1. Louvri apèl la", job:"2. Eksplike travay la", qs:"3. Poze 12 kesyon yo", pass:"4a. Si li pase", fail:"4b. Si li pa bon match"},
   openWeb:"Bonjou {first}, se Starsky ki pale, ak Plant Jobs Now, ki fè pati Endpoint Associates. Mèsi paske ou te aplike pou travay sanitasyon nan izin nan {city}, {st}. Èske ou gen anviwon 10 minit pou kèk ti kesyon?",
   openSrc:"Bonjou {first}, se Starsky ki pale, ak Plant Jobs Now, ki fè pati Endpoint Associates. Mwen wè ou gen eksperyans nan sanitasyon, e mwen te vle pale w de yon travay sanitasyon aplentan nan yon izin nan {city}, {st}. Èske ou gen anviwon 10 minit?",
   noTime:"Pa gen pwoblèm. Èske mwen ka voye yon tèks ba ou ak yon lyen pou chwazi yon lè ki bon pou ou?",
@@ -578,12 +580,13 @@ var SCRIPTS = {
      "Izin nan fè yon entèvyou an pèsòn. Ki jou ak ki lè ki bon pou ou semèn sa a?",
      "Si yo anboche w, kilè ou ka kòmanse?",
      "Se yon travay fizik. W ap kanpe pi fò tan nan shift la, w ap bese, leve bagay epi netwaye menm machin yo ak planche yo ak tiyo dlo ak bwòs. W ap toupre {env}, epi w ap mete bòt, gan ak ekipman sekirite tout tan. Èske sa bon pou ou?",
-     "Èske w ap chèche yon travay pou lontan? Kisa ki ta fè w vle rete?"],
+     "Èske w ap chèche yon travay pou lontan? Kisa ki ta fè w vle rete?",
+     "Èske ou gen otorizasyon legal pou travay Ozetazini? Ki otorizasyon travay ou genyen: sitwayen ameriken, kat vèt (green card), oswa pèmi travay? W ap bezwen montre dokiman sa yo premye jou a."],
   pass:"Bon nouvèl, ou kalifye! Men sa k ap pase apre:\n1. M ap voye lyen pou aplike a ba ou pa tèks ak imèl. Kote yo mande kijan ou tande pale de travay la oswa kiyès ki refere w, ekri ENDPOINT ASSOCIATES - EA TALENT. Si ou te gen yon pwofil avèk yo deja, sèvi ak yon nouvo imèl.\n2. Lè ou fini, reponn FINI nan tèks mwen an.\n3. Voye CV (résumé) ou ban mwen pa tèks oswa imèl jodi a. Nou pa ka voye w nan izin nan san li.\nAnplis, ou touche $100 pou chak zanmi ou refere ki jwenn travay la epi ki travay 8 semèn.",
   fail:"Mèsi pou tan ou jodi a. Travay sa a pa bon match la kounye a, men n ap kenbe enfòmasyon ou yo."
  }
 };
-var Q_LABEL = ["Location / commute","Shifts","Prior sanitation","PSSI/Fortrex, left in good standing?","Transportation","8-week attendance OK","Background/drug test OK","Interview availability","Start availability","Day-to-day work OK","Long-term"];
+var Q_LABEL = ["Location / commute","Shifts","Prior sanitation","PSSI/Fortrex, left in good standing?","Transportation","8-week attendance OK","Background/drug test OK","Interview availability","Start availability","Day-to-day work OK","Long-term","Work authorization"];
 var Q_TIP = [
  "Write their town and drive time. Over 45 minutes each way is a risk. Note it.",
  "Write every shift they can work. This goes in the Fortrex email.",
@@ -595,12 +598,13 @@ var Q_TIP = [
  "Days and times. This goes in the Fortrex email.",
  "A date or 'immediately'. This goes in the Fortrex email.",
  "A clear yes only. If they pause, ask what part worries them. Unsure goes to review. No is not a fit.",
- "We get paid when people stay past 8 weeks. Short-term only is not a fit. Write what would make them stay."
+ "We get paid when people stay past 8 weeks. Short-term only is not a fit. Write what would make them stay.",
+ "Pick their status. Not authorized = not a fit. Unsure or a permit that is about to expire goes to review. Write the expiration date if they have a work permit."
 ];
 /* Order the questions are asked in. Numbers are storage keys, so saved candidates keep their answers. */
-var Q_ORDER = [0,1,2,9,10,3,4,5,6,7,8];
+var Q_ORDER = [0,11,1,2,9,10,3,4,5,6,7,8];
 function qNum(k){ return Q_ORDER.indexOf(k)+1; }
-var PICK = {3:["No","Left in good standing","Terminated","No prior sanitation work"],4:["Yes","No"],5:["Yes","No"],6:["Yes","No","Unsure"],9:["Yes","Unsure","No"],10:["Yes, long-term","Unsure","Short-term only"]};
+var PICK = {3:["No","Left in good standing","Terminated","No prior sanitation work"],4:["Yes","No"],5:["Yes","No"],6:["Yes","No","Unsure"],9:["Yes","Unsure","No"],10:["Yes, long-term","Unsure","Short-term only"],11:["US citizen","Green card holder","Work permit (EAD)","Not authorized","Unsure"]};
 var PICK_OUT = {3:{"No":"No, never worked for PSSI or Fortrex"}};
 function pickOut(i){ var v = ANS["p"+i] || ""; return (PICK_OUT[i] && PICK_OUT[i][v]) || v; }
 var LANG = "en", SRC = "web", ANS = {};
@@ -658,6 +662,7 @@ function noteText(){
     + " | Source: "+(SRC==="src"?"Sourced (LinkedIn)":"Website")
     + " | Plant: "+p.city+", "+p.st
     + " | Location/commute: "+a(0)
+    + " | Work authorization: "+a(11)
     + " | Shifts: "+a(1)
     + " | Language: "+LANG_NAME[LANG]
     + " | Prior sanitation: "+a(2)
@@ -697,6 +702,7 @@ var PLANT_TAG = {pb:"plant-pine-bluff-ar", mo:"plant-morrow-ga", oa:"plant-oakla
 $("script").addEventListener("change", function(e){
   if(!e.target.classList.contains("q-pick")) return;
   ANS["p"+e.target.dataset.k] = e.target.value; saveAns(); renderNote();
+  if(e.target.dataset.k==="11" && typeof refresh==="function") refresh();
 });
 function refCode(){
   var f = ($("first").value||"").toLowerCase().replace(/[^a-z]/g,"");
@@ -757,7 +763,7 @@ function ghlPayload(){
     shifts: (ANS[1]||"").trim(), commute: (ANS[0]||"").trim(),
     prior_sanitation: (ANS[2]||"").trim() + ((ANS[3]||"").trim() ? " | "+ANS[3].trim() : ""),
     standing: pick(3), transportation: pick(4), attendance: pick(5),
-    job_fit: pick(9), long_term: pick(10),
+    job_fit: pick(9), long_term: pick(10), work_authorization: pick(11),
     background: (info.bg===false ? "Yes" : pick(6)),
     availability: "Interview: "+((ANS[7]||"").trim()||"-")+". Start: "+((ANS[8]||"").trim()||"-"),
     resume: $("sRes").value, screened_by: "Starsky",
@@ -780,7 +786,7 @@ var PJN_SEND_ANYWAY = false;
 function ghlSoftGaps(v){
   var w = [];
   if(v.result==="pass"){
-    [["standing",3],["transportation",4],["attendance",5],["background",6],["job_fit",9],["long_term",10]].forEach(function(x){ if(!v[x[0]]) w.push(qNum(x[1])); });
+    [["work_authorization",11],["standing",3],["transportation",4],["attendance",5],["background",6],["job_fit",9],["long_term",10]].forEach(function(x){ if(!v[x[0]]) w.push(qNum(x[1])); });
   }
   return w.sort(function(a,b){return a-b;}).map(function(n){return "question "+n;});
 }
